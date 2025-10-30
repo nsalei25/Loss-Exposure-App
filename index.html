@@ -1,0 +1,1856 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fraud Ops - Loss Exposure Debrief</title>
+    <script src="/client/quick.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #e0f2f1 0%, #b2dfdb 100%);
+            min-height: 100vh;
+            padding: 40px 20px;
+            color: #1d1d1f;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0, 77, 64, 0.15);
+            padding: 40px;
+        }
+
+        h1 {
+            font-size: 36px;
+            font-weight: 700;
+            margin-bottom: 10px;
+            background: linear-gradient(135deg, #00897b 0%, #00695c 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .subtitle {
+            color: #00695c;
+            margin-bottom: 35px;
+            font-size: 17px;
+            font-weight: 400;
+        }
+
+        .upload-section {
+            background: linear-gradient(135deg, #f6f8fb 0%, #fafbfc 100%);
+            border: 3px dashed #cbd5e1;
+            border-radius: 16px;
+            padding: 50px;
+            text-align: center;
+            margin-bottom: 35px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .upload-section:hover {
+            border-color: #00897b;
+            background: linear-gradient(135deg, #e0f2f1 0%, #b2dfdb 100%);
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(0, 137, 123, 0.15);
+        }
+
+        .upload-section.dragover {
+            border-color: #00897b;
+            background: linear-gradient(135deg, #b2dfdb 0%, #80cbc4 100%);
+            transform: scale(1.02);
+        }
+
+        .upload-icon {
+            font-size: 48px;
+            margin-bottom: 10px;
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #00897b 0%, #00695c 100%);
+            color: white;
+            border: none;
+            padding: 12px 28px;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0, 137, 123, 0.3);
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0, 137, 123, 0.4);
+            background: linear-gradient(135deg, #00796b 0%, #004d40 100%);
+        }
+
+        .btn:disabled {
+            background: #b2dfdb;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .btn-secondary {
+            background: linear-gradient(135deg, #26a69a 0%, #00897b 100%);
+            box-shadow: 0 4px 15px rgba(38, 166, 154, 0.3);
+        }
+
+        .btn-secondary:hover {
+            box-shadow: 0 6px 20px rgba(38, 166, 154, 0.4);
+            background: linear-gradient(135deg, #00897b 0%, #00695c 100%);
+        }
+
+        .btn-slack {
+            background: linear-gradient(135deg, #00695c 0%, #004d40 100%);
+            margin-left: 10px;
+            box-shadow: 0 4px 15px rgba(0, 105, 92, 0.3);
+        }
+
+        .btn-slack:hover {
+            box-shadow: 0 6px 20px rgba(0, 105, 92, 0.4);
+            background: linear-gradient(135deg, #004d40 0%, #00251a 100%);
+        }
+
+        .controls {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 20px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .filter-group {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .filter-group label {
+            font-size: 14px;
+            font-weight: 500;
+            color: #1d1d1f;
+        }
+
+        select {
+            padding: 8px 12px;
+            border: 1px solid #d2d2d7;
+            border-radius: 6px;
+            font-size: 14px;
+            background: white;
+            cursor: pointer;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+            padding: 20px;
+            border-radius: 12px;
+            border: 1px solid #e2e8f0;
+            transition: all 0.3s ease;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 20px rgba(0,0,0,0.08);
+        }
+
+        .stat-label {
+            font-size: 11px;
+            color: #64748b;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 8px;
+            font-weight: 600;
+        }
+
+        .stat-value {
+            font-size: 28px;
+            font-weight: 700;
+            background: linear-gradient(135deg, #00897b 0%, #00695c 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .shops-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+            table-layout: fixed;
+        }
+
+        .shops-table th {
+            background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+            padding: 16px 12px;
+            text-align: left;
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #475569;
+            border-bottom: 2px solid #e2e8f0;
+        }
+
+        .shops-table td {
+            padding: 20px 12px;
+            border-bottom: 1px solid #f1f5f9;
+            font-size: 14px;
+            vertical-align: top;
+        }
+
+        .shops-table th:nth-child(1),
+        .shops-table td:nth-child(1) {
+            width: 40px;
+        }
+
+        .shops-table th:nth-child(2),
+        .shops-table td:nth-child(2) {
+            width: 120px;
+        }
+
+        .shops-table th:nth-child(3),
+        .shops-table td:nth-child(3) {
+            width: 140px;
+        }
+
+        .shops-table th:nth-child(4),
+        .shops-table td:nth-child(4) {
+            width: 140px;
+        }
+
+        .shops-table th:nth-child(5),
+        .shops-table td:nth-child(5) {
+            width: auto;
+        }
+
+        .shops-table tr:hover {
+            background: linear-gradient(135deg, #fafbfc 0%, #f8fafc 100%);
+        }
+
+        .shop-id-link {
+            color: #00897b;
+            text-decoration: none;
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+
+        .shop-id-link:hover {
+            color: #00695c;
+            text-decoration: underline;
+        }
+
+        .fraud-badge {
+            display: inline-block;
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            background: linear-gradient(135deg, #f3f4f6 0%, #e5e7eb 100%);
+            color: #374151;
+            border: 1px solid #d1d5db;
+        }
+
+        .fraud-badge.high-risk {
+            background: linear-gradient(135deg, #fee2e2 0%, #fecaca 100%);
+            color: #991b1b;
+            border: 1px solid #fca5a5;
+        }
+
+        .fraud-badge.medium-risk {
+            background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+            color: #92400e;
+            border: 1px solid #fcd34d;
+        }
+
+        .payout-amount {
+            font-weight: 600;
+            color: #1d1d1f;
+        }
+
+        .annotation-section {
+            margin-top: 10px;
+        }
+
+        .annotation-field {
+            width: 100%;
+            margin-top: 5px;
+        }
+
+        .annotation-field label {
+            display: block;
+            font-size: 11px;
+            font-weight: 500;
+            color: #6e6e73;
+            margin-bottom: 4px;
+        }
+
+        .annotation-field textarea,
+        .annotation-field input {
+            width: 100%;
+            padding: 10px 12px;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            font-size: 13px;
+            font-family: inherit;
+            resize: vertical;
+            transition: all 0.2s;
+            background: #fafbfc;
+        }
+
+        .annotation-field textarea {
+            min-height: 60px;
+            overflow: hidden;
+            resize: none;
+        }
+
+        .annotation-field select {
+            width: 100%;
+            padding: 10px 12px;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            font-size: 13px;
+            font-family: inherit;
+            transition: all 0.2s;
+            background: #fafbfc;
+            cursor: pointer;
+        }
+
+        .annotation-field textarea:focus,
+        .annotation-field input:focus,
+        .annotation-field select:focus {
+            outline: none;
+            border-color: #00897b;
+            background: white;
+            box-shadow: 0 0 0 3px rgba(0, 137, 123, 0.1);
+        }
+
+        .checkbox-cell {
+            width: 40px;
+            text-align: center;
+        }
+
+        .checkbox-cell input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #86868b;
+        }
+
+        .empty-state-icon {
+            font-size: 64px;
+            margin-bottom: 15px;
+        }
+
+        .slack-config {
+            margin-bottom: 25px;
+            padding: 20px;
+            background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+            border-radius: 12px;
+            border: 1px solid #e2e8f0;
+        }
+
+        .slack-config label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: #475569;
+        }
+
+        .slack-config input {
+            width: 100%;
+            max-width: 400px;
+            padding: 10px 12px;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: all 0.2s;
+            background: white;
+        }
+
+        .slack-config input:focus {
+            outline: none;
+            border-color: #00897b;
+            box-shadow: 0 0 0 3px rgba(0, 137, 123, 0.1);
+        }
+
+        .toast {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: #1d1d1f;
+            color: white;
+            padding: 15px 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            z-index: 1000;
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from {
+                transform: translateX(400px);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        .toast.success {
+            background: #34c759;
+        }
+
+        .toast.error {
+            background: #ff3b30;
+        }
+
+        .toast.info {
+            background: #0071e3;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 30px;
+            border-bottom: 2px solid #e5e7eb;
+        }
+
+        .tab {
+            padding: 12px 24px;
+            background: transparent;
+            border: none;
+            border-bottom: 3px solid transparent;
+            font-size: 15px;
+            font-weight: 600;
+            color: #6b7280;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .tab:hover {
+            color: #4b5563;
+        }
+
+        .tab.active {
+            color: #00695c;
+            border-bottom-color: #00897b;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .report-container {
+            background: #f9fafb;
+            border: 1px solid #e5e7eb;
+            border-radius: 12px;
+            padding: 30px;
+        }
+
+        .report-section {
+            margin-bottom: 30px;
+        }
+
+        .report-section h3 {
+            font-size: 16px;
+            font-weight: 700;
+            color: #374151;
+            margin-bottom: 12px;
+        }
+
+        .report-field {
+            background: white;
+            border: 2px solid #e5e7eb;
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 15px;
+            font-size: 14px;
+            line-height: 1.6;
+            color: #1f2937;
+        }
+
+        .report-field.editable {
+            cursor: text;
+        }
+
+        .report-field textarea,
+        .report-field [contenteditable] {
+            width: 100%;
+            border: none;
+            background: transparent;
+            font-size: 14px;
+            font-family: inherit;
+            resize: none;
+            min-height: 60px;
+            outline: none;
+            overflow: hidden;
+        }
+
+        .report-field [contenteditable] a {
+            color: #00897b;
+            text-decoration: underline;
+            cursor: pointer;
+        }
+
+        .report-field [contenteditable]:empty:before {
+            content: attr(data-placeholder);
+            color: #9ca3af;
+            font-style: italic;
+        }
+
+        .shop-list-item {
+            margin-bottom: 8px;
+            padding-left: 10px;
+        }
+
+        .copy-report-btn {
+            margin-top: 20px;
+        }
+
+        .week-selector {
+            margin-bottom: 25px;
+            padding: 20px;
+            background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+            border-radius: 12px;
+            border: 1px solid #e2e8f0;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+
+        .week-selector label {
+            font-size: 14px;
+            font-weight: 600;
+            color: #475569;
+        }
+
+        .week-selector select {
+            flex: 1;
+            min-width: 250px;
+        }
+
+        .current-week-badge {
+            padding: 6px 12px;
+            background: linear-gradient(135deg, #00897b 0%, #00695c 100%);
+            color: white;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Fraud Ops - Loss Exposure Debrief</h1>
+        <p class="subtitle">Analyze shops & create a report</p>
+        <p style="color: #00897b; margin: 10px 0 20px 0; font-size: 14px;">
+            <a href="example-loss-exposure.csv" download style="color: #00897b; text-decoration: underline;">Download example CSV</a> to see expected format
+        </p>
+
+        <div class="week-selector" id="weekSelector" style="display: none;">
+            <label>Select Week:</label>
+            <select id="weekSelect" onchange="loadWeekData()">
+                <option value="">Loading weeks...</option>
+            </select>
+            <span class="current-week-badge" id="currentWeekBadge"></span>
+        </div>
+
+        <div class="upload-section" id="uploadSection">
+            <div class="upload-icon">📁</div>
+            <h3>Upload CSV File</h3>
+            <p style="color: #86868b; margin: 10px 0;">Drag and drop or click to select</p>
+            <input type="file" id="fileInput" accept=".csv">
+            <button class="btn" onclick="document.getElementById('fileInput').click()">Choose File</button>
+        </div>
+
+        <div id="dataSection" style="display: none;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <div class="tabs">
+                    <button class="tab active" onclick="switchTab('review')">Shop Review</button>
+                    <button class="tab" onclick="switchTab('report')">Generate Report</button>
+                </div>
+                <button class="btn" onclick="deleteAndReupload()" style="background: linear-gradient(135deg, #d32f2f 0%, #c62828 100%); box-shadow: 0 4px 15px rgba(211, 47, 47, 0.3);">Delete & Re-upload CSV</button>
+            </div>
+
+            <div id="reviewTab" class="tab-content active">
+                <div class="stats" id="stats"></div>
+
+                <div class="controls">
+                <div class="filter-group">
+                    <label>Filter by Type:</label>
+                    <select id="fraudTypeFilter" onchange="applyFilters()">
+                        <option value="all">All Types</option>
+                    </select>
+                </div>
+                <button class="btn btn-secondary" onclick="exportAnnotations()">Export Annotations</button>
+            </div>
+
+            <div style="overflow-x: auto;">
+                <table class="shops-table" id="shopsTable">
+                    <thead>
+                        <tr>
+                            <th class="checkbox-cell"><input type="checkbox" id="selectAll" onchange="toggleSelectAll()"></th>
+                            <th>Shop ID</th>
+                            <th>Fraud Type</th>
+                            <th>Payouts (USD L90D)</th>
+                            <th>Annotations</th>
+                        </tr>
+                    </thead>
+                    <tbody id="shopsTableBody"></tbody>
+                </table>
+            </div>
+            </div>
+
+            <div id="reportTab" class="tab-content">
+                <div class="report-container">
+                    <h2 style="margin-bottom: 25px; color: #1f2937;">Weekly Loss Exposure Report</h2>
+
+                    <div class="slack-config">
+                        <label for="reportSlackChannel">Slack Channel/User ID (for report):</label>
+                        <input type="text" id="reportSlackChannel" placeholder="e.g., W02AJD7R7LQ or #channel-name" value="#nat-gumloop-test">
+                    </div>
+
+                    <div class="report-section">
+                        <h3>Is total exposure higher than last week?</h3>
+                        <div class="report-field editable">
+                            <div id="exposureComparison" contenteditable="true" data-placeholder="Loading..." style="min-height: 60px;" onpaste="handlePaste(event)"></div>
+                        </div>
+                    </div>
+
+                    <div class="report-section">
+                        <h3>What were the highest payout shops that terminated for fraud last week and the reason?</h3>
+                        <div class="report-field" id="topShopsList"></div>
+                    </div>
+
+                    <div class="report-section">
+                        <h3>By EDS group: shops with exposure >$100k for review by end of week.</h3>
+                        <div class="report-field" id="edsGroupsList"></div>
+                    </div>
+
+                    <div class="report-section">
+                        <h3>Trends:</h3>
+                        <div class="report-field editable">
+                            <div id="trendsField" contenteditable="true" data-placeholder="Enter trends observations..." style="min-height: 60px;" onpaste="handlePaste(event)" onblur="saveTrends()"></div>
+                        </div>
+                    </div>
+
+                    <div style="display: flex; gap: 10px;">
+                        <button class="btn" onclick="saveTrends()">Save Trends</button>
+                        <button class="btn copy-report-btn" onclick="copyReport()">Copy Report to Clipboard</button>
+                        <button class="btn btn-slack copy-report-btn" onclick="sendReportToSlack()">Send Report to Slack</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="emptyState" class="empty-state">
+            <div class="empty-state-icon">📊</div>
+            <h3>No data loaded</h3>
+            <p>Upload a CSV file to get started</p>
+        </div>
+    </div>
+
+    <script>
+        // State
+        let shopsData = [];
+        let annotations = {};
+        let currentWeekKey = null;
+        let currentDatasetId = null;
+        const TRUST_PLATFORM_URL = 'https://trust-platform.shopify.io/shops/';
+
+        // Get week start date (Sunday)
+        function getWeekStart(date = new Date()) {
+            const d = new Date(date);
+            const day = d.getDay();
+            const diff = d.getDate() - day;
+            const sunday = new Date(d.setDate(diff));
+            sunday.setHours(0, 0, 0, 0);
+            return sunday;
+        }
+
+        // Get week end date (Saturday)
+        function getWeekEnd(date = new Date()) {
+            const sunday = getWeekStart(date);
+            const saturday = new Date(sunday);
+            saturday.setDate(saturday.getDate() + 6);
+            saturday.setHours(23, 59, 59, 999);
+            return saturday;
+        }
+
+        // Format week key (YYYY-MM-DD format for Sunday)
+        function formatWeekKey(date) {
+            const sunday = getWeekStart(date);
+            return sunday.toISOString().split('T')[0];
+        }
+
+        // Format week display (e.g., "Dec 17 - Dec 23, 2023")
+        function formatWeekDisplay(weekKey) {
+            const sunday = new Date(weekKey + 'T00:00:00');
+            const saturday = new Date(sunday);
+            saturday.setDate(saturday.getDate() + 6);
+
+            const options = { month: 'short', day: 'numeric' };
+            const sundayStr = sunday.toLocaleDateString('en-US', options);
+            const saturdayStr = saturday.toLocaleDateString('en-US', options);
+            const year = saturday.getFullYear();
+
+            return `${sundayStr} - ${saturdayStr}, ${year}`;
+        }
+
+        // Initialize Quick.js and load saved data
+        async function initializeApp() {
+            try {
+                await quick.id.waitForUser();
+                console.log('User authenticated:', quick.id.email);
+
+                // Set current week
+                currentWeekKey = formatWeekKey(new Date());
+
+                // Load available weeks and populate selector
+                await loadAvailableWeeks();
+
+                // Load saved annotations from database
+                await loadAnnotations();
+
+                // Load current week's dataset
+                await loadWeekData();
+
+                // Subscribe to real-time dataset updates
+                subscribeToDatasetUpdates();
+            } catch (error) {
+                console.error('Failed to initialize app:', error);
+            }
+        }
+
+        // Load annotations for current week
+        async function loadAnnotations() {
+            try {
+                const annotationsCollection = quick.db.collection('annotations');
+                const savedAnnotations = await annotationsCollection
+                    .where({ weekKey: currentWeekKey })
+                    .find();
+
+                annotations = {};
+                savedAnnotations.forEach(doc => {
+                    annotations[doc.shopId] = {
+                        notes: doc.notes || '',
+                        whyHighExposure: doc.whyHighExposure || '',
+                        plannedFix: doc.plannedFix || ''
+                    };
+                });
+
+                console.log('Loaded saved annotations:', Object.keys(annotations).length);
+            } catch (error) {
+                console.error('Failed to load annotations:', error);
+            }
+        }
+
+        // Load available weeks
+        async function loadAvailableWeeks() {
+            try {
+                const datasetsCollection = quick.db.collection('weekly_datasets');
+                const allWeeks = await datasetsCollection
+                    .select(['weekKey', 'uploadedAt'])
+                    .find();
+
+                // Get unique weeks and sort
+                const weeks = [...new Set(allWeeks.map(d => d.weekKey))].sort().reverse();
+
+                // Add current week if not present
+                if (!weeks.includes(currentWeekKey)) {
+                    weeks.unshift(currentWeekKey);
+                }
+
+                // Populate selector
+                const weekSelect = document.getElementById('weekSelect');
+                weekSelect.innerHTML = weeks.map(weekKey => {
+                    const display = formatWeekDisplay(weekKey);
+                    const isCurrent = weekKey === currentWeekKey;
+                    return `<option value="${weekKey}" ${isCurrent ? 'selected' : ''}>${display}${isCurrent ? ' (Current)' : ''}</option>`;
+                }).join('');
+
+                // Update current week badge
+                document.getElementById('currentWeekBadge').textContent = formatWeekDisplay(currentWeekKey);
+
+                // Show week selector
+                document.getElementById('weekSelector').style.display = 'flex';
+            } catch (error) {
+                console.error('Failed to load available weeks:', error);
+            }
+        }
+
+        // Load data for selected week
+        async function loadWeekData() {
+            const selectedWeek = document.getElementById('weekSelect').value;
+            if (!selectedWeek) return;
+
+            currentWeekKey = selectedWeek;
+
+            try {
+                const datasetsCollection = quick.db.collection('weekly_datasets');
+                const weekData = await datasetsCollection
+                    .where({ weekKey: currentWeekKey })
+                    .limit(1)
+                    .find();
+
+                if (weekData.length > 0) {
+                    const dataset = weekData[0];
+                    currentDatasetId = dataset.id;
+                    shopsData = dataset.shopsData || [];
+
+                    // Load annotations for this week
+                    await loadAnnotations();
+
+                    if (shopsData.length > 0) {
+                        renderData();
+                        showToast(`Loaded week: ${formatWeekDisplay(currentWeekKey)}`, 'info');
+                    }
+                } else {
+                    shopsData = [];
+                    annotations = {};
+                    document.getElementById('uploadSection').style.display = 'block';
+                    document.getElementById('dataSection').style.display = 'none';
+                    document.getElementById('emptyState').style.display = 'block';
+                }
+            } catch (error) {
+                console.error('Failed to load week data:', error);
+            }
+        }
+
+        // Subscribe to real-time dataset updates
+        function subscribeToDatasetUpdates() {
+            const datasetsCollection = quick.db.collection('weekly_datasets');
+
+            datasetsCollection.subscribe({
+                onCreate: async (doc) => {
+                    console.log('New dataset uploaded:', doc);
+                    if (doc.weekKey === currentWeekKey) {
+                        currentDatasetId = doc.id;
+                        shopsData = doc.shopsData || [];
+
+                        if (shopsData.length > 0) {
+                            renderData();
+                            showToast(`New dataset uploaded by ${doc.uploadedBy}`, 'success');
+                        }
+                    }
+
+                    // Refresh weeks list
+                    await loadAvailableWeeks();
+                },
+                onUpdate: async (doc) => {
+                    console.log('Dataset updated:', doc);
+                    if (doc.id === currentDatasetId && doc.weekKey === currentWeekKey) {
+                        shopsData = doc.shopsData || [];
+                        renderData();
+                        showToast('Dataset updated', 'info');
+                    }
+                }
+            });
+        }
+
+        // File handling
+        const uploadSection = document.getElementById('uploadSection');
+        const fileInput = document.getElementById('fileInput');
+
+        uploadSection.addEventListener('click', () => fileInput.click());
+
+        uploadSection.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadSection.classList.add('dragover');
+        });
+
+        uploadSection.addEventListener('dragleave', () => {
+            uploadSection.classList.remove('dragover');
+        });
+
+        uploadSection.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadSection.classList.remove('dragover');
+            const file = e.dataTransfer.files[0];
+            if (file && file.name.endsWith('.csv')) {
+                handleFile(file);
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                handleFile(file);
+            }
+        });
+
+        // Parse CSV (handles quoted fields with commas)
+        function parseCSV(text) {
+            const lines = text.trim().split('\n');
+            const data = [];
+
+            // Parse headers
+            const headers = parseCSVLine(lines[0]);
+
+            // Parse data rows
+            for (let i = 1; i < lines.length; i++) {
+                if (!lines[i].trim()) continue;
+
+                const values = parseCSVLine(lines[i]);
+                if (values.length > 0) {
+                    const row = {};
+                    headers.forEach((header, index) => {
+                        row[header] = values[index] || '';
+                    });
+                    data.push(row);
+                }
+            }
+
+            return data;
+        }
+
+        // Parse a single CSV line (handles quoted fields)
+        function parseCSVLine(line) {
+            const result = [];
+            let current = '';
+            let inQuotes = false;
+
+            for (let i = 0; i < line.length; i++) {
+                const char = line[i];
+
+                if (char === '"') {
+                    if (inQuotes && line[i + 1] === '"') {
+                        // Escaped quote
+                        current += '"';
+                        i++;
+                    } else {
+                        // Toggle quote state
+                        inQuotes = !inQuotes;
+                    }
+                } else if (char === ',' && !inQuotes) {
+                    // Field separator
+                    result.push(current.trim());
+                    current = '';
+                } else {
+                    current += char;
+                }
+            }
+
+            // Add last field
+            result.push(current.trim());
+
+            return result;
+        }
+
+        // Handle file upload
+        async function handleFile(file) {
+            showToast('Processing CSV file...', 'info');
+
+            const text = await file.text();
+            const parsedData = parseCSV(text);
+
+            if (parsedData.length === 0) {
+                showToast('No valid data found in CSV', 'error');
+                return;
+            }
+
+            shopsData = parsedData.map(row => ({
+                shopId: row.shop_id || row.shopId || row.id,
+                fraudType: row.fraud_type || row.fraudType || detectFraudType(row),
+                payoutsUsd: parseFloat(row.payouts_usd_l90d || row.payouts || 0),
+                rawData: row
+            }));
+
+            // Sort by payouts descending
+            shopsData.sort((a, b) => b.payoutsUsd - a.payoutsUsd);
+
+            // Save to database for current week
+            try {
+                const datasetsCollection = quick.db.collection('weekly_datasets');
+
+                // Delete old dataset for current week if exists
+                if (currentDatasetId) {
+                    await datasetsCollection.delete(currentDatasetId);
+                }
+
+                // Create new dataset for current week
+                const newDataset = await datasetsCollection.create({
+                    weekKey: currentWeekKey,
+                    shopsData: shopsData,
+                    uploadedAt: new Date().toISOString(),
+                    uploadedBy: quick.id.fullName || quick.id.email,
+                    fileName: file.name,
+                    shopCount: shopsData.length
+                });
+
+                currentDatasetId = newDataset.id;
+                console.log('Dataset saved to database for week:', currentWeekKey, newDataset.id);
+
+                // Refresh weeks list
+                await loadAvailableWeeks();
+            } catch (error) {
+                console.error('Failed to save dataset to database:', error);
+                showToast('Warning: Failed to share dataset with other users', 'error');
+            }
+
+            renderData();
+            showToast(`Loaded ${shopsData.length} shops for ${formatWeekDisplay(currentWeekKey)}`, 'success');
+        }
+
+        // Detect fraud type from data (fallback logic)
+        function detectFraudType(row) {
+            // Try common column names
+            const fraudIndicators = [
+                row.fraud_type, row.fraudType, row.type, row.category,
+                row.fraud_category, row.issue_type, row.violation_type
+            ];
+
+            for (let indicator of fraudIndicators) {
+                if (indicator && indicator.trim()) {
+                    return indicator.trim();
+                }
+            }
+
+            // Fallback: categorize based on patterns or use "Unknown"
+            return 'Unknown';
+        }
+
+        // Render data
+        function renderData() {
+            document.getElementById('uploadSection').style.display = 'none';
+            document.getElementById('emptyState').style.display = 'none';
+            document.getElementById('dataSection').style.display = 'block';
+
+            renderStats();
+            renderFraudTypeFilter();
+            renderTable();
+        }
+
+        // Render statistics
+        function renderStats() {
+            const totalShops = shopsData.length;
+            const totalPayouts = shopsData.reduce((sum, shop) => sum + shop.payoutsUsd, 0);
+            const fraudTypes = [...new Set(shopsData.map(s => s.fraudType))].length;
+            const annotatedShops = Object.keys(annotations).length;
+
+            const statsHTML = `
+                <div class="stat-card">
+                    <div class="stat-label">Total Shops</div>
+                    <div class="stat-value">${totalShops.toLocaleString()}</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Total Payouts (90D)</div>
+                    <div class="stat-value">$${totalPayouts.toLocaleString(undefined, {maximumFractionDigits: 0})}</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Fraud Types</div>
+                    <div class="stat-value">${fraudTypes}</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Annotated</div>
+                    <div class="stat-value">${annotatedShops}</div>
+                </div>
+            `;
+
+            document.getElementById('stats').innerHTML = statsHTML;
+        }
+
+        // Render fraud type filter
+        function renderFraudTypeFilter() {
+            const fraudTypes = [...new Set(shopsData.map(s => s.fraudType))].sort();
+            const select = document.getElementById('fraudTypeFilter');
+
+            select.innerHTML = '<option value="all">All Types</option>';
+            fraudTypes.forEach(type => {
+                select.innerHTML += `<option value="${type}">${type}</option>`;
+            });
+        }
+
+        // Apply filters
+        function applyFilters() {
+            renderTable();
+        }
+
+        // Render table
+        function renderTable() {
+            const filterType = document.getElementById('fraudTypeFilter').value;
+            const filteredData = filterType === 'all'
+                ? shopsData
+                : shopsData.filter(s => s.fraudType === filterType);
+
+            const tbody = document.getElementById('shopsTableBody');
+            tbody.innerHTML = '';
+
+            filteredData.forEach(shop => {
+                const annotation = annotations[shop.shopId] || { notes: '', whyHighExposure: '', plannedFix: '' };
+
+                const riskClass = shop.payoutsUsd > 100000 ? 'high-risk' : shop.payoutsUsd > 50000 ? 'medium-risk' : '';
+
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td class="checkbox-cell">
+                        <input type="checkbox" class="shop-checkbox" data-shop-id="${shop.shopId}">
+                    </td>
+                    <td>
+                        <a href="${TRUST_PLATFORM_URL}${shop.shopId}"
+                           target="_blank"
+                           class="shop-id-link">${shop.shopId}</a>
+                    </td>
+                    <td>
+                        <span class="fraud-badge ${riskClass}">${shop.fraudType}</span>
+                    </td>
+                    <td>
+                        <span class="payout-amount">$${shop.payoutsUsd.toLocaleString(undefined, {maximumFractionDigits: 2})}</span>
+                    </td>
+                    <td>
+                        <div class="annotation-section">
+                            <div class="annotation-field">
+                                <label>Notes:</label>
+                                <textarea
+                                    placeholder="Add your notes here..."
+                                    data-shop-id="${shop.shopId}"
+                                    data-field="notes"
+                                    oninput="autoResizeTextarea(this)"
+                                    onchange="saveAnnotation(this)">${annotation.notes}</textarea>
+                            </div>
+                            <div class="annotation-field">
+                                <label>Why is the exposure so high?</label>
+                                <select
+                                    data-shop-id="${shop.shopId}"
+                                    data-field="whyHighExposure"
+                                    onchange="saveAnnotation(this)">
+                                    <option value="">Select a reason...</option>
+                                    <option value="Early detection/dedupe logic" ${annotation.whyHighExposure === 'Early detection/dedupe logic' ? 'selected' : ''}>Early detection/dedupe logic</option>
+                                    <option value="Incorrect Decision" ${annotation.whyHighExposure === 'Incorrect Decision' ? 'selected' : ''}>Incorrect Decision</option>
+                                    <option value="Late detection" ${annotation.whyHighExposure === 'Late detection' ? 'selected' : ''}>Late detection</option>
+                                    <option value="Not Detected by Rule/Model" ${annotation.whyHighExposure === 'Not Detected by Rule/Model' ? 'selected' : ''}>Not Detected by Rule/Model</option>
+                                    <option value="Ticket worked late" ${annotation.whyHighExposure === 'Ticket worked late' ? 'selected' : ''}>Ticket worked late</option>
+                                </select>
+                            </div>
+                            <div class="annotation-field">
+                                <label>Planned Fix:</label>
+                                <textarea
+                                    placeholder="Describe the planned mitigation..."
+                                    data-shop-id="${shop.shopId}"
+                                    data-field="plannedFix"
+                                    oninput="autoResizeTextarea(this)"
+                                    onchange="saveAnnotation(this)">${annotation.plannedFix}</textarea>
+                            </div>
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(row);
+            });
+
+            // Initialize auto-resize for newly added textareas
+            setTimeout(() => initAutoResizeTextareas(), 0);
+        }
+
+        // Convert URLs to clickable links (but avoid double-linking)
+        function linkifyText(text) {
+            // Don't linkify if already inside an anchor tag
+            const urlRegex = /(?<!href=["'])(?<!<a [^>]*>)(https?:\/\/[^\s<]+)(?![^<]*<\/a>)/g;
+            return text.replace(urlRegex, function(url) {
+                // Clean up URL - remove trailing punctuation that's not part of URL
+                url = url.replace(/[.,;:!?)]+$/, '');
+                return `<a href="${url}" target="_blank" style="color: #00897b; text-decoration: underline;">${url}</a>`;
+            });
+        }
+
+        // Handle paste in contenteditable divs to linkify URLs
+        function handlePaste(e) {
+            e.preventDefault();
+
+            // Get plain text to check for markdown links
+            let plainText = (e.clipboardData || window.clipboardData).getData('text/plain');
+
+            // Try to get HTML first (for rich text from Google Docs, etc.)
+            let html = (e.clipboardData || window.clipboardData).getData('text/html');
+
+            if (html) {
+                // Parse the HTML to clean it up
+                const parser = new DOMParser();
+                const doc = parser.parseFromString(html, 'text/html');
+
+                // Process all anchor tags to clean them up
+                const links = doc.querySelectorAll('a');
+                links.forEach(link => {
+                    const href = link.getAttribute('href');
+                    const text = link.textContent;
+                    // Replace with clean link
+                    const newLink = document.createElement('a');
+                    newLink.href = href;
+                    newLink.target = '_blank';
+                    newLink.textContent = text;
+                    newLink.style.color = '#00897b';
+                    newLink.style.textDecoration = 'underline';
+                    link.replaceWith(newLink);
+                });
+
+                // Remove unwanted attributes and styles from all elements
+                const allElements = doc.body.querySelectorAll('*');
+                allElements.forEach(el => {
+                    // Keep only essential attributes
+                    const keepAttrs = ['href', 'target'];
+                    const attrs = Array.from(el.attributes);
+                    attrs.forEach(attr => {
+                        if (!keepAttrs.includes(attr.name)) {
+                            el.removeAttribute(attr.name);
+                        }
+                    });
+                });
+
+                // Get cleaned HTML
+                let cleanedHtml = doc.body.innerHTML;
+
+                // Linkify any plain URLs that aren't already linked
+                cleanedHtml = linkifyText(cleanedHtml);
+
+                document.execCommand('insertHTML', false, cleanedHtml);
+            } else if (plainText) {
+                // Convert markdown-style links [text](url) to HTML links
+                let processedText = plainText.replace(/\[([^\]]+)\]\(([^)]+)\)/g, function(match, linkText, url) {
+                    return `<a href="${url}" target="_blank" style="color: #00897b; text-decoration: underline;">${linkText}</a>`;
+                });
+
+                // Linkify remaining plain URLs
+                processedText = linkifyText(processedText);
+
+                document.execCommand('insertHTML', false, processedText);
+            }
+        }
+
+        // Convert HTML formatting to Slack markdown
+        function htmlToSlackMarkdown(html) {
+            let text = html;
+            const slackLinkPlaceholder = 'SLACKLINK_';
+            const slackLinks = [];
+
+            // First, handle nested markdown + HTML patterns like [text](<a href="url">url</a>)
+            // The contenteditable is creating: [Text](<a href="URL">URL</a> remaining text
+            // We need to keep the remaining text after </a>
+            text = text.replace(/\[([^\]]+)\]\(<a\s+[^>]*?href=["']([^"']+)["'][^>]*?>[^<]*<\/a>(\))?/gi, function(match, linkText, url, closingParen) {
+                url = url.trim();
+                linkText = linkText.trim();
+                // Store the Slack link and return a placeholder
+                const placeholder = `${slackLinkPlaceholder}${slackLinks.length}`;
+                slackLinks.push(`<${url}|${linkText}>`);
+                return placeholder;
+            });
+
+            // Then, extract and fix HTML links with href attributes
+            // Handle Google Docs style links with inline styles
+            text = text.replace(/<a\s+[^>]*?href=["']([^"']+)["'][^>]*?>(.*?)<\/a>/gi, function(match, url, linkText) {
+                // Clean the URL - remove any trailing quote artifacts
+                url = url.replace(/["'>]/g, '');
+                url = url.trim();
+
+                // If linkText is empty or just whitespace, use the URL
+                linkText = linkText.trim() || url;
+                // Remove any nested HTML tags from link text
+                linkText = linkText.replace(/<[^>]+>/g, '');
+                linkText = linkText.trim();
+
+                // Store the Slack link and return a placeholder
+                const placeholder = `${slackLinkPlaceholder}${slackLinks.length}`;
+                slackLinks.push(`<${url}|${linkText}>`);
+                return placeholder;
+            });
+
+            // Finally, convert any remaining markdown-style links [text](url) to Slack format
+            // This handles cases where markdown wasn't converted to HTML
+            text = text.replace(/\[([^\]]+)\]\(([^)]+)\)/g, function(match, linkText, url) {
+                url = url.trim();
+                linkText = linkText.trim();
+                const placeholder = `${slackLinkPlaceholder}${slackLinks.length}`;
+                slackLinks.push(`<${url}|${linkText}>`);
+                return placeholder;
+            });
+
+            // Convert bold tags (including those with styles)
+            text = text.replace(/<(strong|b)(\s+[^>]*)?>(.*?)<\/(strong|b)>/gi, '*$3*');
+
+            // Convert italic tags (including those with styles)
+            text = text.replace(/<(em|i)(\s+[^>]*)?>(.*?)<\/(em|i)>/gi, '_$3_');
+
+            // Convert strikethrough
+            text = text.replace(/<(strike|s|del)(\s+[^>]*)?>(.*?)<\/(strike|s|del)>/gi, '~$3~');
+
+            // Convert emoji warnings ⚠️ to Slack emoji :warning:
+            text = text.replace(/⚠️/g, ':warning:');
+            text = text.replace(/⚠/g, ':warning:');
+
+            // Convert line breaks and paragraphs
+            text = text.replace(/<br\s*\/?>/gi, '\n');
+            text = text.replace(/<\/div>/gi, '\n');
+            text = text.replace(/<div[^>]*>/gi, '');
+            text = text.replace(/<\/p>/gi, '\n\n');
+            text = text.replace(/<p[^>]*>/gi, '');
+            text = text.replace(/<\/?pre[^>]*>/gi, '');
+
+            // Convert lists to bullets
+            text = text.replace(/<li[^>]*>(.*?)<\/li>/gi, '• $1\n');
+            text = text.replace(/<\/?ul[^>]*>/gi, '');
+            text = text.replace(/<\/?ol[^>]*>/gi, '');
+
+            // Remove remaining HTML tags (including span, style attributes, etc.)
+            text = text.replace(/<[^>]+>/g, '');
+
+            // Clean up multiple newlines
+            text = text.replace(/\n{3,}/g, '\n\n');
+
+            // Decode HTML entities
+            const textArea = document.createElement('textarea');
+            textArea.innerHTML = text;
+            text = textArea.value;
+
+            // Trim excessive whitespace
+            text = text.trim();
+
+            // Restore Slack links from placeholders
+            slackLinks.forEach((link, index) => {
+                const placeholder = `${slackLinkPlaceholder}${index}`;
+                text = text.replace(placeholder, link);
+            });
+
+            return text;
+        }
+
+        // Auto-resize textarea based on content
+        function autoResizeTextarea(textarea) {
+            textarea.style.height = 'auto';
+            textarea.style.height = textarea.scrollHeight + 'px';
+        }
+
+        // Auto-resize contenteditable div
+        function autoResizeDiv(div) {
+            // Contenteditable divs auto-resize naturally, but we can trigger layout
+            div.style.minHeight = '60px';
+        }
+
+        // Initialize all textareas for auto-resize
+        function initAutoResizeTextareas() {
+            const textareas = document.querySelectorAll('textarea');
+            textareas.forEach(textarea => {
+                // Set initial height
+                autoResizeTextarea(textarea);
+
+                // Add input event listener
+                textarea.addEventListener('input', function() {
+                    autoResizeTextarea(this);
+                });
+            });
+        }
+
+        // Save annotation
+        async function saveAnnotation(textarea) {
+            const shopId = textarea.dataset.shopId;
+            const field = textarea.dataset.field;
+            const value = textarea.value;
+
+            // Auto-resize on save
+            autoResizeTextarea(textarea);
+
+            if (!annotations[shopId]) {
+                annotations[shopId] = { notes: '', whyHighExposure: '', plannedFix: '' };
+            }
+            annotations[shopId][field] = value;
+
+            // Save to database with week key
+            try {
+                const annotationsCollection = quick.db.collection('annotations');
+                const existing = await annotationsCollection
+                    .where({ shopId: shopId, weekKey: currentWeekKey })
+                    .find();
+
+                if (existing.length > 0) {
+                    await annotationsCollection.update(existing[0].id, {
+                        ...annotations[shopId],
+                        shopId,
+                        weekKey: currentWeekKey,
+                        updatedBy: quick.id.email,
+                        updatedAt: new Date().toISOString()
+                    });
+                } else {
+                    await annotationsCollection.create({
+                        ...annotations[shopId],
+                        shopId,
+                        weekKey: currentWeekKey,
+                        createdBy: quick.id.email,
+                        createdAt: new Date().toISOString()
+                    });
+                }
+
+                renderStats();
+            } catch (error) {
+                console.error('Failed to save annotation:', error);
+                showToast('Failed to save annotation', 'error');
+            }
+        }
+
+        // Toggle select all
+        function toggleSelectAll() {
+            const selectAll = document.getElementById('selectAll');
+            const checkboxes = document.querySelectorAll('.shop-checkbox');
+            checkboxes.forEach(cb => cb.checked = selectAll.checked);
+        }
+
+        // Delete current data and allow re-upload
+        async function deleteAndReupload() {
+            if (!confirm('Are you sure you want to delete the current CSV data for this week? This will remove the dataset but keep all annotations.')) {
+                return;
+            }
+
+            try {
+                // Delete the dataset from the database
+                if (currentDatasetId) {
+                    const datasetsCollection = quick.db.collection('weekly_datasets');
+                    await datasetsCollection.delete(currentDatasetId);
+                }
+
+                // Clear local state
+                shopsData = [];
+                currentDatasetId = null;
+
+                // Reset UI
+                document.getElementById('dataSection').style.display = 'none';
+                document.getElementById('uploadSection').style.display = 'block';
+                document.getElementById('emptyState').style.display = 'block';
+                document.getElementById('fileInput').value = '';
+
+                showToast('CSV data deleted. You can now upload a new file.', 'success');
+            } catch (error) {
+                console.error('Failed to delete data:', error);
+                showToast('Failed to delete data: ' + error.message, 'error');
+            }
+        }
+
+        // Export annotations
+        function exportAnnotations() {
+            if (shopsData.length === 0) {
+                showToast('No data to export', 'error');
+                return;
+            }
+
+            const csvRows = [];
+            csvRows.push(['Shop ID', 'Fraud Type', 'Payouts USD L90D', 'Notes', 'Why High Exposure', 'Planned Fix']);
+
+            shopsData.forEach(shop => {
+                const annotation = annotations[shop.shopId] || { notes: '', whyHighExposure: '', plannedFix: '' };
+                csvRows.push([
+                    shop.shopId,
+                    shop.fraudType,
+                    shop.payoutsUsd,
+                    `"${annotation.notes.replace(/"/g, '""')}"`,
+                    `"${annotation.whyHighExposure.replace(/"/g, '""')}"`,
+                    `"${annotation.plannedFix.replace(/"/g, '""')}"`
+                ]);
+            });
+
+            const csvContent = csvRows.map(row => row.join(',')).join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `fraud-review-annotations-${new Date().toISOString().split('T')[0]}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+
+            showToast('Annotations exported', 'success');
+        }
+
+        // Toast notifications
+        function showToast(message, type = 'info') {
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            toast.textContent = message;
+            document.body.appendChild(toast);
+
+            setTimeout(() => {
+                toast.remove();
+            }, 3000);
+        }
+
+        // Tab switching
+        function switchTab(tabName) {
+            const tabs = document.querySelectorAll('.tab');
+            const tabContents = document.querySelectorAll('.tab-content');
+
+            tabs.forEach(tab => tab.classList.remove('active'));
+            tabContents.forEach(content => content.classList.remove('active'));
+
+            if (tabName === 'review') {
+                tabs[0].classList.add('active');
+                document.getElementById('reviewTab').classList.add('active');
+            } else if (tabName === 'report') {
+                tabs[1].classList.add('active');
+                document.getElementById('reportTab').classList.add('active');
+                generateReport();
+            }
+        }
+
+        // Generate report
+        async function generateReport() {
+            if (shopsData.length === 0) return;
+
+            // Calculate current week's total exposure and shop count
+            const currentTotalExposure = shopsData.reduce((sum, shop) => sum + shop.payoutsUsd, 0);
+            const currentShopCount = shopsData.length;
+
+            // Try to get previous week's data
+            let previousTotalExposure = null;
+            let previousShopCount = null;
+
+            try {
+                const datasetsCollection = quick.db.collection('weekly_datasets');
+                const allWeeks = await datasetsCollection
+                    .select(['weekKey', 'shopsData'])
+                    .find();
+
+                // Sort weeks to find the previous one
+                const sortedWeeks = allWeeks
+                    .map(w => ({ weekKey: w.weekKey, shopsData: w.shopsData }))
+                    .sort((a, b) => b.weekKey.localeCompare(a.weekKey));
+
+                // Find current week index and get previous
+                const currentIndex = sortedWeeks.findIndex(w => w.weekKey === currentWeekKey);
+                if (currentIndex >= 0 && currentIndex < sortedWeeks.length - 1) {
+                    const previousWeekData = sortedWeeks[currentIndex + 1];
+                    if (previousWeekData && previousWeekData.shopsData) {
+                        previousTotalExposure = previousWeekData.shopsData.reduce((sum, shop) => sum + shop.payoutsUsd, 0);
+                        previousShopCount = previousWeekData.shopsData.length;
+                    }
+                }
+            } catch (error) {
+                console.log('Could not load previous week data:', error);
+            }
+
+            // Generate exposure comparison text
+            let exposureText = '';
+            if (previousTotalExposure !== null && previousShopCount !== null) {
+                const exposureDiff = currentTotalExposure - previousTotalExposure;
+                const shopDiff = currentShopCount - previousShopCount;
+                const trend = exposureDiff < 0 ? '📉' : '📈';
+                const direction = exposureDiff < 0 ? 'down' : 'up';
+                const shopChange = shopDiff < 0 ? `${Math.abs(shopDiff)} fewer` : `${shopDiff} more`;
+
+                const formatMoney = (val) => `$${(val / 1000000).toFixed(1)}M`;
+
+                exposureText = `Among the 20k+ payout shops, the exposure is ${direction} from ${formatMoney(previousTotalExposure)} to ${formatMoney(currentTotalExposure)} ${trend} with ${currentShopCount} shops in total, which is ${shopChange} than the prior week.`;
+            } else {
+                exposureText = `Among the 20k+ payout shops, the exposure is $${(currentTotalExposure / 1000000).toFixed(1)}M with ${currentShopCount} shops in total.`;
+            }
+
+            const exposureDiv = document.getElementById('exposureComparison');
+            exposureDiv.innerHTML = linkifyText(exposureText);
+
+            // Fraud type mapping
+            const fraudTypeMap = {
+                'NoIntentToShip': 'NITS',
+                'CardCashing': 'Cashing',
+                'CardTesting': 'Card Testing',
+                'AccountOpeningFraud': 'AOF',
+                'BaitAndSwitch': 'Bait & Switch',
+                'RecurringChargesFraud': 'Recurring Charges Fraud',
+                'RefundFraud': 'Refund Fraud',
+                'BankingFraud': 'Banking Fraud'
+            };
+
+            // Get EDS group mapping based on fraud type
+            const edsGroupMap = {
+                'NoIntentToShip': 'Fraud Ops NITS',
+                'BaitAndSwitch': 'Fraud Ops NITS',
+                'CardCashing': 'Cashing Commandos',
+                'CardTesting': 'Cashing Commandos',
+                'AccountOpeningFraud': 'Fraud Ops Controls',
+                'RecurringChargesFraud': 'Anomalies',
+                'RefundFraud': 'Anomalies',
+                'BankingFraud': 'Banking'
+            };
+
+            // Generate top 5 shops list
+            const topShops = shopsData.slice(0, 5);
+            const topShopsHtml = topShops.map(shop => {
+                const shopName = shop.rawData.Trust_Platform_Link ?
+                    shop.rawData.Trust_Platform_Link.split('/').pop() : shop.shopId;
+                const fraudType = fraudTypeMap[shop.fraudType] || shop.fraudType;
+                return `<div class="shop-list-item">${shopName || shop.shopId} - ${fraudType} - $${shop.payoutsUsd.toLocaleString(undefined, {maximumFractionDigits: 0})}</div>`;
+            }).join('');
+
+            document.getElementById('topShopsList').innerHTML = topShopsHtml;
+
+            // Store top shops for Slack (with IDs for linking)
+            window.topShopsForSlack = topShops;
+
+            // Generate EDS groups list with shop counts
+            const fraudTypeCounts = {};
+            const edsGroupsData = {};
+
+            shopsData.forEach(shop => {
+                const type = shop.fraudType;
+                fraudTypeCounts[type] = (fraudTypeCounts[type] || 0) + 1;
+            });
+
+            // Build EDS groups with counts
+            Object.keys(fraudTypeCounts).forEach(type => {
+                const count = fraudTypeCounts[type];
+                const edsGroup = edsGroupMap[type];
+                const displayName = fraudTypeMap[type] || type;
+
+                if (edsGroup) {
+                    if (!edsGroupsData[edsGroup]) {
+                        edsGroupsData[edsGroup] = [];
+                    }
+                    edsGroupsData[edsGroup].push({
+                        name: displayName,
+                        count: count
+                    });
+                }
+            });
+
+            // Format the output
+            let edsGroupsHtml = '';
+            Object.keys(edsGroupsData).sort().forEach(group => {
+                const types = edsGroupsData[group];
+                const typeSummaries = types.map(t => {
+                    const plural = t.count > 1 ? 's' : '';
+                    return `${t.name} (${t.count} shop${plural})`;
+                }).join(', ');
+                edsGroupsHtml += `<div class="shop-list-item" contenteditable="true" style="cursor: text;">${group}: ${typeSummaries}</div>`;
+            });
+
+            if (!edsGroupsHtml) {
+                edsGroupsHtml = '<div contenteditable="true" style="cursor: text;">No EDS groups found</div>';
+            }
+
+            document.getElementById('edsGroupsList').innerHTML = edsGroupsHtml;
+
+            // Load saved trends for this week
+            await loadTrends();
+
+            // Initialize auto-resize for report textareas
+            setTimeout(() => initAutoResizeTextareas(), 0);
+        }
+
+        // Load saved trends from database
+        async function loadTrends() {
+            try {
+                const trendsCollection = quick.db.collection('weekly_trends');
+                const savedTrends = await trendsCollection
+                    .where({ weekKey: currentWeekKey })
+                    .limit(1)
+                    .find();
+
+                if (savedTrends.length > 0 && savedTrends[0].trendsHtml) {
+                    document.getElementById('trendsField').innerHTML = savedTrends[0].trendsHtml;
+                }
+            } catch (error) {
+                console.log('Could not load trends:', error);
+            }
+        }
+
+        // Save trends to database
+        async function saveTrends() {
+            try {
+                const trendsDiv = document.getElementById('trendsField');
+                const trendsHtml = trendsDiv.innerHTML;
+
+                const trendsCollection = quick.db.collection('weekly_trends');
+
+                // Check if trends already exist for this week
+                const existing = await trendsCollection
+                    .where({ weekKey: currentWeekKey })
+                    .find();
+
+                if (existing.length > 0) {
+                    // Update existing
+                    await trendsCollection.update(existing[0].id, {
+                        trendsHtml: trendsHtml,
+                        updatedAt: new Date().toISOString(),
+                        updatedBy: quick.id.fullName || quick.id.email
+                    });
+                } else {
+                    // Create new
+                    await trendsCollection.create({
+                        weekKey: currentWeekKey,
+                        trendsHtml: trendsHtml,
+                        createdAt: new Date().toISOString(),
+                        createdBy: quick.id.fullName || quick.id.email
+                    });
+                }
+
+                showToast('Trends saved', 'success');
+            } catch (error) {
+                console.error('Failed to save trends:', error);
+                showToast('Failed to save trends', 'error');
+            }
+        }
+
+        // Copy report to clipboard
+        function copyReport() {
+            // Get text content (strips HTML but keeps text)
+            const exposureDiv = document.getElementById('exposureComparison');
+            const exposureComparison = exposureDiv.textContent || exposureDiv.innerText;
+            const topShopsDiv = document.getElementById('topShopsList');
+            const edsGroupsDiv = document.getElementById('edsGroupsList');
+
+            const topShopsText = Array.from(topShopsDiv.querySelectorAll('.shop-list-item'))
+                .map(item => item.textContent)
+                .join('\n');
+
+            const edsGroupsText = Array.from(edsGroupsDiv.querySelectorAll('.shop-list-item'))
+                .map(item => item.textContent)
+                .join('\n');
+
+            const trendsDiv = document.getElementById('trendsField');
+            const trends = trendsDiv.textContent || trendsDiv.innerText;
+
+            const report = `Is total exposure higher than last week?
+${exposureComparison}
+
+What were the highest payout shops that terminated for fraud last week and the reason?
+${topShopsText}
+
+By EDS group: shops with exposure >$100k for review by end of week.
+${edsGroupsText}
+
+Trends:
+${trends}`;
+
+            navigator.clipboard.writeText(report).then(() => {
+                showToast('Report copied to clipboard!', 'success');
+            }).catch(err => {
+                showToast('Failed to copy report', 'error');
+            });
+        }
+
+        // Send report to Slack
+        async function sendReportToSlack() {
+            const slackChannel = document.getElementById('reportSlackChannel').value.trim();
+
+            if (!slackChannel) {
+                showToast('Please enter a Slack channel or user ID', 'error');
+                return;
+            }
+
+            try {
+                // Get HTML content and convert to Slack markdown
+                const exposureDiv = document.getElementById('exposureComparison');
+                const exposureComparison = htmlToSlackMarkdown(exposureDiv.innerHTML);
+
+                const edsGroupsDiv = document.getElementById('edsGroupsList');
+
+                const trendsDiv = document.getElementById('trendsField');
+                const trendsHtml = trendsDiv.innerHTML;
+                console.log('Trends HTML before conversion:', trendsHtml);
+                const trends = htmlToSlackMarkdown(trendsHtml);
+                console.log('Trends after conversion:', trends);
+
+                // Build top shops list with clickable links
+                const fraudTypeMap = {
+                    'NoIntentToShip': 'NITS',
+                    'CardCashing': 'Cashing',
+                    'AccountOpeningFraud': 'AOF',
+                    'BaitAndSwitch': 'Bait & Switch',
+                    'RecurringChargesFraud': 'Recurring Charges Fraud',
+                    'RefundFraud': 'Refund Fraud'
+                };
+
+                const topShopsFormatted = window.topShopsForSlack.map(shop => {
+                    const shopName = shop.rawData.Trust_Platform_Link ?
+                        shop.rawData.Trust_Platform_Link.split('/').pop() : shop.shopId;
+                    const fraudType = fraudTypeMap[shop.fraudType] || shop.fraudType;
+                    const shopLink = `<${TRUST_PLATFORM_URL}${shop.shopId}|${shopName || shop.shopId}>`;
+                    return `${shopLink} - ${fraudType} - $${shop.payoutsUsd.toLocaleString(undefined, {maximumFractionDigits: 0})}`;
+                }).join('\n');
+
+                const edsGroupsText = Array.from(edsGroupsDiv.querySelectorAll('.shop-list-item'))
+                    .map(item => item.textContent)
+                    .join('\n');
+
+                const message = `*Weekly Loss Exposure Report*`;
+
+                const blocks = [
+                    {
+                        type: "section",
+                        text: {
+                            type: "mrkdwn",
+                            text: `*Weekly Loss Exposure Report*\n_Generated by ${quick.id.fullName || quick.id.email}_`
+                        }
+                    },
+                    { type: "divider" },
+                    {
+                        type: "section",
+                        text: {
+                            type: "mrkdwn",
+                            text: `*Is total exposure higher than last week?*\n${exposureComparison}`
+                        }
+                    },
+                    { type: "divider" },
+                    {
+                        type: "section",
+                        text: {
+                            type: "mrkdwn",
+                            text: `*What were the highest payout shops that terminated for fraud last week and the reason?*\n${topShopsFormatted}`
+                        }
+                    },
+                    { type: "divider" },
+                    {
+                        type: "section",
+                        text: {
+                            type: "mrkdwn",
+                            text: `*By EDS group: shops with exposure >$100k for review by end of week.*\n${edsGroupsText}`
+                        }
+                    },
+                    { type: "divider" },
+                    {
+                        type: "section",
+                        text: {
+                            type: "mrkdwn",
+                            text: `*Trends:*\n${trends}`
+                        }
+                    }
+                ];
+
+                await quick.slack.sendMessage(slackChannel, message, { blocks });
+
+                showToast('Report sent to Slack successfully!', 'success');
+            } catch (error) {
+                console.error('Failed to send report to Slack:', error);
+                showToast('Failed to send report to Slack: ' + error.message, 'error');
+            }
+        }
+
+        // Initialize on load
+        initializeApp();
+    </script>
+</body>
+</html>
